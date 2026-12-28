@@ -1,0 +1,3 @@
+context_id,geography_level,geography_name,period_start,period_end,measure,value,unit,source_name,source_url,used_in_scoring
+who-don598-suspected_cases,national,Bangladesh,2026-03-15,2026-04-14,suspected_cases,19161,cases,"WHO Disease Outbreak News, 23 April 2026",https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON598,false
+who-don598-lab_confirmed_cases,national,Bangladesh,2026-03-15,2026-04-14,lab_confirmed_cases,2973,cases,"WHO Disease Outbreak News, 23 April 2026",https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON598,false

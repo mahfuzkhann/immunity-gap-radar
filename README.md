@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Immunity Gap Radar
 
-## Getting Started
+Shows where inadequately protected children (6–59 months) may be accumulating in Dhaka, so catch-up vaccination can be planned.
 
-First, run the development server:
+> **Simulated data.** Ward records are synthetic, calibrated to published national figures, for screening and planning demonstration only. Not official surveillance, a diagnosis or an outbreak forecast.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Run
 ```
+npm install
+node scripts/generate-dataset.mjs
+npm run dev
+```
+Copy `.env.example` to `.env.local` and add your Gemini API key.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Stack
+Next.js, TypeScript, Tailwind CSS, MapLibre GL, Recharts, Gemini API, Vercel.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Limitations
+- 25 synthetic units, not real ward boundaries.
+- National MR1 (86%) and MR2 (80.7%) coverage from 2023 is assumed to hold at the cutoff; access multipliers are assumptions.
+- Cases were already rising from January 2026, so the 14 March cutoff precedes only the 15 March surveillance series. This is a retrospective plausibility demo, not a validated prediction.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Citations
+1. WHO. Measles, Bangladesh. Disease Outbreak News, 23 April 2026. https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON598
+2. Nationwide surveillance and control measures during large measles outbreak, Bangladesh, 2026. Emerging Infectious Diseases. https://wwwnc.cdc.gov/eid/article/32/11/26-0996_article
+3. TODO: UNICEF Bangladesh measles FAQ (2023 coverage, schedule). Add verified link.
+4. TODO: WHO measles vaccine position paper (effectiveness, MCV0). Add verified link.
+5. TODO: Bangladesh MR trial at 6 and 9 months. Add verified link.
