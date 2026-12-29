@@ -1,7 +1,11 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import Charts from "./Charts";
+import Planner from "./Planner";
 import { allocate, CENTRAL_VE, type Ward } from "@/lib/engine";
 
+const WardMap = dynamic(() => import("./WardMap"), { ssr: false, loading: () => <p className="p-4">Loading map…</p> });
 const COLORS = { Critical: "bg-red-600 text-white", High: "bg-orange-500 text-black", Moderate: "bg-yellow-300 text-black", Low: "bg-green-600 text-white" };
 const n = (x: number) => Math.round(x).toLocaleString("en-US");
 
@@ -34,6 +38,8 @@ export default function Dashboard({ wards }: { wards: Ward[] }) {
         {stats.map(([k, v]) => <div key={k} className="border-t-2 border-slate-900 pt-2"><dt className="text-sm text-slate-600">{k}</dt><dd className="text-2xl font-semibold">{v}</dd></div>)}
       </dl>
 
+      <WardMap wards={wards} selected={id} onSelect={setId} />
+
       <section className="rounded-lg bg-white p-4 space-y-3">
         <h2 className="font-semibold">Catch-up dose simulator</h2>
         <label className="block text-sm">Doses available: {n(doses)}
@@ -48,7 +54,7 @@ export default function Dashboard({ wards }: { wards: Ward[] }) {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="lg:col-span-2 overflow-x-auto rounded-lg bg-white p-4">
+        <section className="min-w-0 lg:col-span-2 overflow-x-auto rounded-lg bg-white p-4">
           <div className="flex gap-3 text-sm mb-3">
             <label>Risk <select value={risk} onChange={(e) => setRisk(e.target.value)} className="border rounded">{["All", ...Object.keys(COLORS)].map((r) => <option key={r}>{r}</option>)}</select></label>
             <label>Sort by <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="border rounded"><option value="score">Priority</option><option value="gap">Under-protected</option><option value="uncertainty">Uncertainty</option></select></label>
@@ -76,6 +82,10 @@ export default function Dashboard({ wards }: { wards: Ward[] }) {
           {ward.factors.map((f) => <label key={f.label} className="block">{f.label}: {n(f.points)} of {n(f.max)}
             <progress className="w-full" value={f.points} max={f.max} /></label>)}
         </aside>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Charts wards={wards} plan={plan} onSelect={setId} />
+        <Planner wards={wards} ward={ward} doses={doses} />
       </div>
     </main>
   );
