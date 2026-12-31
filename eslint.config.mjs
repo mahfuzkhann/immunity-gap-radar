@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party MapLibre worker files copied into /public at install time.
+    "public/maplibre/**",
   ]),
 ]);
 

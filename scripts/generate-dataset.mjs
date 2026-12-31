@@ -128,14 +128,25 @@ const toCsv = (rows) => {
   return [keys.join(","), ...rows.map((r) => keys.map((k) => cell(r[k])).join(","))].join("\n") + "\n";
 };
 
-// Published context, kept out of scoring.
-const context = [["suspected_cases", 19161], ["lab_confirmed_cases", 2973]].map(([measure, value]) => ({
-  context_id: `who-don598-${measure}`, geography_level: "national", geography_name: "Bangladesh",
-  period_start: "2026-03-15", period_end: "2026-04-14", measure, value, unit: "cases",
-  source_name: "WHO Disease Outbreak News, 23 April 2026",
-  source_url: "https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON598",
-  used_in_scoring: false,
-}));
+// Published context, kept out of scoring. Values are copied from WHO DON598 (23 April 2026).
+// WHO's page gives 2,897 lab-confirmed cases in the summary and 2,973 in the body text; both are recorded.
+const DON = "https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON598";
+const SRC = "WHO Disease Outbreak News, 23 April 2026";
+const ctx = (geography_level, geography_name, measure, value, unit, note = "") => ({
+  context_id: `who-don598-${geography_name.toLowerCase()}-${measure}`, geography_level, geography_name,
+  period_start: "2026-03-15", period_end: "2026-04-14", measure, value, unit,
+  source_name: note ? `${SRC} (${note})` : SRC, source_url: DON, used_in_scoring: false,
+});
+const context = [
+  ctx("national", "Bangladesh", "suspected_cases", 19161, "cases"),
+  ctx("national", "Bangladesh", "lab_confirmed_cases", 2973, "cases", "body text"),
+  ctx("national", "Bangladesh", "lab_confirmed_cases_summary", 2897, "cases", "summary text; differs from body"),
+  ctx("national", "Bangladesh", "suspected_deaths", 166, "deaths"),
+  ctx("national", "Bangladesh", "share_cases_under_5_years", 79, "percent"),
+  ctx("national", "Bangladesh", "share_cases_under_9_months", 33, "percent"),
+  ctx("national", "Bangladesh", "districts_affected_of_64", 58, "districts"),
+  ctx("division", "Dhaka", "suspected_cases", 8263, "cases"),
+];
 
 writeFileSync("data/dataset.json", JSON.stringify({ demographics, cohorts, stockouts }, null, 2));
 writeFileSync("data/ward_demographics.csv", toCsv(demographics));
