@@ -69,7 +69,34 @@ Stockouts only enter this score. They are never added to the gap, because the va
 **Catch-up simulator.** Doses are allocated in proportion to (unvaccinated children aged 9–59 months × priority score), capped at what each ward can use, with leftovers redistributed. A "doses reaching an unvaccinated child" slider (default 60%, an assumption) models imperfect targeting. Only reached unvaccinated children gain protection: 84% effectiveness if aged 9–11 months, 92.5% if older. Infants under 9 months get no credit. Residual susceptibility among already-vaccinated children is not reduced. **Cases averted** is `newly protected × an attack rate you choose`; no real attack rate is assumed, so it is a hypothetical, not a forecast.
 
 ## Gemini integration
-`POST /api/brief` runs only on the server and reads `GEMINI_API_KEY` from the environment; the key is never sent to the browser. The server recomputes all numbers from the engine, sends Gemini a compact set of facts (ward totals, five age bands, range, stockouts, dose scenario, limits) and asks for 10 planning sections in English and Bangla as JSON. The reply is accepted only if it matches the schema, contains no number that is absent from the facts, no links, and uses the right script. The situation and limitations sections are always written by the engine. Otherwise, or if the key is missing, Gemini fails, times out (30 s) or is rate-limited (5 requests per client and 30 in total per minute, per server instance), a deterministic offline brief is returned. Sections are labelled "Model estimate" or "Planning suggestion". Default model `gemini-3.8-flash`; override with `GEMINI_MODEL`. Requests send only the JSON response type: Gemini 3.x guidance is to leave sampling settings such as temperature at their defaults. An earlier version of this route set a temperature and then showed "Gemini is unavailable" on the author's machine; removing it is the most likely fix, but that has not been confirmed with a live call. If the model name returns HTTP 404 the route retries once with `gemini-flash-latest`. On any other Gemini error the page shows the HTTP status so it can be diagnosed, and the server logs only the error type, status and a short message with the key removed.
+`POST /api/brief` runs only on the server and reads `GEMINI_API_KEY` from the environment; the key is never sent to the browser. The server recomputes all numbers from the engine, sends Gemini a compact set of facts (ward totals, five age bands, range, stockouts, dose scenario, limits) and asks for 10 planning sections in English and Bangla as JSON. The reply is accepted only if it matches the schema, contains no number that is absent from the facts, no links, and uses the right script. The situation and limitations sections are always written by the engine. Otherwise a deterministic offline brief is returned and the page says why. Sections are labelled "Model estimate" or "Planning suggestion". Default model `gemini-3.8-flash`; override with `GEMINI_MODEL`. If the model name returns HTTP 404 the route switches once to `gemini-flash-latest`.
+
+Reliability (`src/lib/gemini.ts`, used by the route):
+
+- **Deadlines.** Each attempt is limited to 28 s and the whole request to 52 s, below the route's `maxDuration` of 60 s and the browser's 56 s. The deadline is enforced with an `AbortSignal`, which also cancels the upstream request. The SDK option `httpOptions.timeout` is deliberately not used: it makes the SDK send an `X-Server-Timeout` header, which makes Gemini enforce that deadline itself and answer HTTP 504 `DEADLINE_EXCEEDED`.
+- **Retries.** At most one retry, with exponential backoff and jitter (0.5 to 1 s), only for an app timeout, HTTP 504, 408, 500, 502, 503 or a network error, and only if enough of the time budget is left. HTTP 429, 400, 401 and 403 are never retried. No request makes more than 3 upstream calls, counting the one-time 404 model switch and a one-time repeat without the thinking level after an HTTP 400.
+- **Cost of a request.** `thinkingLevel` is `LOW` (Gemini 3.8 Flash defaults to `MEDIUM` and does not support `MINIMAL`; override with `GEMINI_THINKING_LEVEL=LOW|MEDIUM|HIGH`) and `maxOutputTokens` is 12,288 as a guard against runaway output. The prompt and the twelve sections are unchanged.
+- **Duplicates.** The Generate button ignores clicks while a request is running, and identical requests that arrive together on one server instance share one Gemini call.
+- **Diagnostics.** One JSON log line per attempt (`gemini_attempt`: model, attempt, duration, outcome, HTTP status, error type, timeout) and one per request (`brief_result`: source, reason, total time, finish reason, token counts), tied together by a `requestId` that is also shown on the page (`Ref: ...`) and sent as the `X-Request-Id` header. Vercel's own `x-vercel-id` is logged too. The key, headers, prompt and reply are never logged. Reasons: `timeout` is the app giving up, `gemini_timeout` is Gemini itself answering 504 or 408, `server_timeout` is Vercel or its proxy answering 504 before the route could reply.
+- **Optional tuning** after reading real durations in the logs: `GEMINI_ATTEMPT_TIMEOUT_MS` and `GEMINI_TOTAL_BUDGET_MS` (capped at 55 s).
+
+### Live Gemini check
+The automated tests never contact Google. To test the real service (needs a real key in `.env.local`):
+
+```bash
+npm run dev
+curl -s -X POST http://localhost:3000/api/brief -H "Content-Type: application/json" \
+  -d '{"wardId":"DNCC-SIM-01","doses":20000,"targeting":0.6}' | head -c 400
+```
+
+On Windows PowerShell use:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/brief -ContentType "application/json" `
+  -Body '{"wardId":"DNCC-SIM-01","doses":20000,"targeting":0.6}' | Select-Object source, reason, httpStatus, requestId
+```
+
+`"source":"gemini"` means the live call worked. In the terminal, look for the `brief_result` line: `totalMs`, `outputTokens`, `thoughtTokens` and `finishReason` (should be `STOP`, not `MAX_TOKENS`). Repeat against the deployed URL and read the same lines in the Vercel logs.
 
 ## Setup
 Requires Node 20.9 or newer.
@@ -101,8 +128,8 @@ References
 | 52 automated tests, lint, TypeScript, production build | Run and passing |
 | Model maths recomputed independently in Python (gap, share, priority score, ranking, stockout days) | Matches the engine exactly for all 25 wards |
 | Desktop (1280 px) and mobile (390 px) browser checks, 25 markers, simulator, charts, briefs, offline fallback | Run and passing |
-| Gemini responses, timeouts, errors and rate limits | Tested with a mock, and with a failing key against the real client |
-| A successful live Gemini request | Worked once on the author's machine with an earlier version of the route; re-check after deployment |
+| Gemini responses, timeouts, retries, errors and rate limits | Tested with a mocked SDK, and with the real SDK over HTTP against a local fake Gemini server (real aborts and 504s). Not a test of Google's service |
+| A successful live Gemini request with the current route | Not yet verified. Run the live check below locally, then again on the deployed URL |
 | Street-map tiles | Not verified: only the failure fallback has been tested |
 | Vercel deployment, real phones, other browsers | Not yet tested |
 
