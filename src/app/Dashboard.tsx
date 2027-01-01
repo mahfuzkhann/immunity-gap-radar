@@ -52,8 +52,22 @@ export default function Dashboard({ wards }: { wards: Ward[] }) {
           ))}
         </dl>
 
+        <section aria-label="How to use this dashboard" className="space-y-2">
+          <ol className="grid gap-3 text-sm md:grid-cols-4">
+            {[
+              ["1. Find the gaps", "The map and table rank 25 simulated wards by relative need for catch-up vaccination."],
+              ["2. Check the uncertainty", "Every estimate comes with a range. A wider range means less certainty."],
+              ["3. Plan doses", "Set how many doses exist. The planner shows where they go and what changes."],
+              ["4. Brief the team", "Gemini AI, or a built-in template, turns the numbers into a planning brief in English and Bangla."],
+            ].map(([title, text]) => (
+              <li key={title} className="rounded-lg bg-white p-3"><strong>{title}</strong><br />{text}</li>
+            ))}
+          </ol>
+          <p className="text-sm text-slate-700">This tool cannot tell you when or where measles will spread, what is true in any real ward, or what an intervention will actually achieve.</p>
+        </section>
+
         <div className="grid items-start gap-6 lg:grid-cols-5">
-          <div className="min-w-0 lg:col-span-3"><WardMap wards={wards} selected={ward.id} onSelect={setId} /></div>
+          <div className="min-w-0 lg:sticky lg:top-4 lg:col-span-3"><WardMap wards={wards} selected={ward.id} onSelect={setId} /></div>
           <div className="min-w-0 lg:col-span-2"><WardPanel ward={ward} total={wards.length} /></div>
         </div>
 

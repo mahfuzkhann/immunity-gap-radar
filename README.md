@@ -15,6 +15,21 @@ Bangladesh had a large measles outbreak in 2026 after years of falling routine v
 
 The product does not predict when or where measles will spread.
 
+## Key features
+- Ranked list and map of 25 simulated Dhaka ward units, with a plain-language ward panel (age groups, why it ranks where it does).
+- Under-protected child estimates with an 80% simulation range for every ward.
+- Catch-up dose planner with adjustable doses, targeting accuracy and a hypothetical attack rate.
+- English and Bangla intervention briefs: Gemini AI suggestions checked against the model's numbers, or a built-in template when AI is unavailable.
+- Every screen labels synthetic data; the priority score is always called relative, never outbreak probability.
+
+## Demo walkthrough (about 3 minutes)
+1. Read the yellow banner: the data is simulated and the ranking is partly built in by assumption.
+2. Click a marker on the map (or a row in the table) and read the ward panel: estimate, range, and why it ranks there.
+3. Move the **Doses available** slider. Watch allocation, newly protected children and the charts change. Explain that cases averted is hypothetical.
+4. Open the **Estimated range** chart to show uncertainty.
+5. Click **Generate brief**, then switch to **বাংলা**. Note the "Model estimate" and "Planning suggestion" labels.
+6. Remove the API key (or disconnect) to show the offline template still works.
+
 ## Architecture
 | Path | Role |
 |---|---|
@@ -49,12 +64,12 @@ Stack: Next.js, TypeScript, Tailwind CSS, MapLibre GL, Recharts, Zod, Vitest, Go
 `P = 100 × [0.35·R(S) + 0.30·R(IGR) + 0.15·R(density) + 0.10·R(informal-settlement share) + 0.10·R(stockout days)]`.
 Stockouts only enter this score. They are never added to the gap, because the vaccination snapshot already reflects missed doses. Overlapping events count once per day. Bands (in `model_config.json`): Critical ≥ 75, High ≥ 55, Moderate ≥ 35, else Low. These thresholds and weights are judgement calls, not validated.
 
-**Uncertainty.** 5,000 seeded Monte Carlo runs per ward draw: population (triangular between low, central, high); vaccination-status shares (Dirichlet with a 0.5 prior); unknown-record status (uniform between the known rate and fully unprotected); vaccine effectiveness (two-piece normal matched to each published median and quartiles). P10, P50 and P90 follow, and `U = 100·min(1, (P90−P10) / (2·P50))` is shown as "±U%". The range is model-generated, not a confidence interval from a real survey. The P50 can sit above the central estimate because unknown records are allowed to be worse than known ones.
+**Uncertainty.** 5,000 seeded Monte Carlo runs per ward draw: population (triangular between low, central, high); vaccination-status shares (Dirichlet with a 0.5 prior, sample counts divided by the survey design effect of 1.5 so clustered samples count for less); unknown-record status (uniform between the known rate and fully unprotected); vaccine effectiveness (two-piece normal matched to each published median and quartiles). P10, P50 and P90 follow, and `U = 100·min(1, (P90−P10) / (2·P50))` is shown as "±U%". The range is model-generated, not a confidence interval from a real survey. The P50 can sit above the central estimate because unknown records are allowed to be worse than known ones.
 
 **Catch-up simulator.** Doses are allocated in proportion to (unvaccinated children aged 9–59 months × priority score), capped at what each ward can use, with leftovers redistributed. A "doses reaching an unvaccinated child" slider (default 60%, an assumption) models imperfect targeting. Only reached unvaccinated children gain protection: 84% effectiveness if aged 9–11 months, 92.5% if older. Infants under 9 months get no credit. Residual susceptibility among already-vaccinated children is not reduced. **Cases averted** is `newly protected × an attack rate you choose`; no real attack rate is assumed, so it is a hypothetical, not a forecast.
 
 ## Gemini integration
-`POST /api/brief` runs only on the server and reads `GEMINI_API_KEY` from the environment; the key is never sent to the browser. The server recomputes all numbers from the engine, sends Gemini a compact set of facts (ward totals, five age bands, range, stockouts, dose scenario, limits) and asks for 10 planning sections in English and Bangla as JSON. The reply is accepted only if it matches the schema, contains no number that is absent from the facts, no links, and uses the right script. The situation and limitations sections are always written by the engine. Otherwise, or if the key is missing, Gemini fails, times out (30 s) or is rate-limited (5 requests per client and 30 in total per minute, per server instance), a deterministic offline brief is returned. Sections are labelled "Model estimate" or "Planning suggestion". Default model `gemini-3.8-flash`; override with `GEMINI_MODEL`.
+`POST /api/brief` runs only on the server and reads `GEMINI_API_KEY` from the environment; the key is never sent to the browser. The server recomputes all numbers from the engine, sends Gemini a compact set of facts (ward totals, five age bands, range, stockouts, dose scenario, limits) and asks for 10 planning sections in English and Bangla as JSON. The reply is accepted only if it matches the schema, contains no number that is absent from the facts, no links, and uses the right script. The situation and limitations sections are always written by the engine. Otherwise, or if the key is missing, Gemini fails, times out (30 s) or is rate-limited (5 requests per client and 30 in total per minute, per server instance), a deterministic offline brief is returned. Sections are labelled "Model estimate" or "Planning suggestion". Default model `gemini-3.8-flash`; override with `GEMINI_MODEL`. Requests send only the JSON response type: Gemini 3.x guidance is to leave sampling settings such as temperature at their defaults. An earlier version of this route set a temperature and then showed "Gemini is unavailable" on the author's machine; removing it is the most likely fix, but that has not been confirmed with a live call. If the model name returns HTTP 404 the route retries once with `gemini-flash-latest`. On any other Gemini error the page shows the HTTP status so it can be diagnosed, and the server logs only the error type, status and a short message with the key removed.
 
 ## Setup
 Requires Node 20.9 or newer.
@@ -70,16 +85,26 @@ Environment variables: `GEMINI_API_KEY` (optional; the app works without it) and
 ## Calibration and sources
 The generator uses the 2023 national Coverage Evaluation Survey values (MR1 86%, MR2 80.7%; 2019: 88.6% and 89%) reported by [UNICEF Bangladesh](https://www.unicef.org/bangladesh/en/stories/frequently-asked-questions-about-measles-bangladesh). A household survey measures vaccination status directly, which is what this model needs, and does not depend on population denominators. Other estimates exist and differ in definition: WHO and UNICEF's modelled estimates for 2024 are reported in the press as about 96% (MR1) and 93% (MR2), but WHO's own notice reports administrative coverage above 100% in some years, and WUENIC's Bangladesh notes describe recent figures as extrapolated from reported data. Administrative figures depend on the same uncertain denominators that this tool treats as uncertain. The survey figures also predate the 2024–2025 stockouts, so they probably overstate coverage at the 14 March 2026 cutoff. In the generated data, 13.8% of children aged 15–59 months have no routine dose (national: 14%) and 81.1% have two doses (national 80.7%).
 
-Vaccine effectiveness: Uzicanin & Zimmerman, *J Infect Dis* 2011 (doi:10.1093/infdis/jir102): one dose at 9–11 months 84% (IQR 72–95); at 12+ months 92.5% (84.8–97); two doses 94.1% (88.3–98.3). These come from studies with verified vaccination history; analyses of all studies give lower values, so they are optimistic. The WHO measles position paper ([WER 92(17), 2017](https://www.who.int/publications/i/item/who-wer9217)) is the standard policy reference; check the values against the paper before real use.
+Vaccine effectiveness: the model uses one dose at 9–11 months 84% (IQR 72–95); at 12+ months 92.5% (84.8–97); two doses 94.1% (88.3–98.3), the figures in the WHO position-paper evidence summary drawn from Uzicanin & Zimmerman (*J Infect Dis* 2011). These are from analyses restricted to studies with verified vaccination history. A later review ([Carazo et al. 2020](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7104533/)) quotes the same authors' all-studies medians as 77% (9–11 months) and 92% (12+ months), so the 9–11-month value here is optimistic; the uncertainty range does allow for it. I confirmed the 77% and 92% and the reference from the Carazo review; I did not re-read the IQR values in the original papers. The WHO measles position paper ([WER 92(17), 2017](https://www.who.int/publications/i/item/who-wer9217)) is the standard policy reference; check the values against the paper before real use.
 
 References
 - WHO Disease Outbreak News, Measles – Bangladesh, 23 April 2026: https://www.who.int/emergencies/disease-outbreak-news/item/2026-DON598
 - UNICEF Bangladesh, Frequently asked questions about measles: https://www.unicef.org/bangladesh/en/stories/frequently-asked-questions-about-measles-bangladesh
 - Uzicanin A, Zimmerman L. Field effectiveness of live attenuated measles-containing vaccines: a review of published literature. *J Infect Dis* 2011;204(S1):S133–48.
 - Effect of age at vaccination on measles vaccine effectiveness and immunogenicity: systematic review and meta-analysis: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7104533/ (doses before 9 months protect less and less certainly, so they get no routine credit here)
-- CDC, Emerging Infectious Diseases, 2026 outbreak article: https://wwwnc.cdc.gov/eid/article/32/11/26-0996_article
-- Reuters (via The Star), 17 October 2026, on data and outreach gaps: https://www.thestar.com.my/news/world/2026/10/17/bangladesh-is-battling-measles-it039s-a-039real-warning039-to-other-nations
-- Daily Sabah report of WHO/UNICEF 2024 estimates (secondary source, not checked against the WUENIC tables): https://www.dailysabah.com/world/asia-pacific/bangladesh-struggles-to-contain-worlds-worst-measles-outbreak
+- Rabbi et al. Nationwide Surveillance and Control Measures during Large Measles Outbreak, Bangladesh, 2026. *Emerg Infect Dis* 2026;32(11): https://wwwnc.cdc.gov/eid/article/32/11/26-0996_article (title and venue confirmed from search results; the CDC site blocked automated reading, so its figures are not used here)
+- Reuters (via The Star), 17 October 2026, "Bangladesh is battling measles. It's a 'real warning' to other nations". Reports WHO/UNICEF coverage estimates of 96% (MR1) and 93% (MR2) for 2024 and 90% and 86% for 2025, and questions about the quality of official data: https://www.thestar.com.my/news/world/2026/10/17/bangladesh-is-battling-measles-it039s-a-039real-warning039-to-other-nations
+
+## Verification status
+| Item | Status |
+|---|---|
+| 52 automated tests, lint, TypeScript, production build | Run and passing |
+| Model maths recomputed independently in Python (gap, share, priority score, ranking, stockout days) | Matches the engine exactly for all 25 wards |
+| Desktop (1280 px) and mobile (390 px) browser checks, 25 markers, simulator, charts, briefs, offline fallback | Run and passing |
+| Gemini responses, timeouts, errors and rate limits | Tested with a mock, and with a failing key against the real client |
+| A successful live Gemini request | Worked once on the author's machine with an earlier version of the route; re-check after deployment |
+| Street-map tiles | Not verified: only the failure fallback has been tested |
+| Vercel deployment, real phones, other browsers | Not yet tested |
 
 ## Limitations
 - **Synthetic data, partly circular.** Dense informal areas were given lower simulated coverage. Their share under-protected is 29.2% versus 22.9% elsewhere, and all 7 dense-informal units rank in the top 10. This follows from the assumption, so it is not evidence about real wards.

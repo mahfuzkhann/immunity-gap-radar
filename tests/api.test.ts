@@ -47,6 +47,21 @@ describe("Gemini responses", () => {
     expect(json.brief.bn[1].points[0]).toMatch(/[\u0980-\u09FF]/);
     expect(json.brief.en[0].points[0]).toContain("DNCC-SIM-01"); // situation is engine-written
   });
+  it("sends no sampling settings: Gemini 3.x rejects or ignores temperature", async () => {
+    generate.mockResolvedValue({ text: goodText() });
+    await post(ok);
+    expect(generate.mock.calls[0][0].config).toEqual({ responseMimeType: "application/json" });
+  });
+  it("retries once with the latest Flash alias when the model name is not found", async () => {
+    generate.mockRejectedValueOnce(Object.assign(new Error("not found"), { status: 404 }));
+    generate.mockResolvedValueOnce({ text: goodText() });
+    expect((await (await post(ok)).json()).source).toBe("gemini");
+    expect(generate.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-flash-latest"]);
+  });
+  it("reports the HTTP status of a Gemini error so it can be diagnosed", async () => {
+    generate.mockRejectedValueOnce(Object.assign(new Error("bad request"), { status: 400 }));
+    expect(await (await post(ok)).json()).toMatchObject({ source: "offline", reason: "unavailable", httpStatus: 400 });
+  });
   it("sends age-band data to Gemini and never puts the key in the prompt", async () => {
     generate.mockResolvedValue({ text: goodText() });
     await post(ok);

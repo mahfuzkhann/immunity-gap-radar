@@ -4,7 +4,7 @@ import { combine, facts, offlinePlan, type Brief, type Lang } from "@/lib/brief"
 import type { Ward } from "@/lib/engine";
 import { FOCUS } from "@/lib/format";
 
-type Result = { key: string; source: "gemini" | "offline"; reason?: string; retryAfterSec?: number; brief: Brief };
+type Result = { key: string; source: "gemini" | "offline"; reason?: string; retryAfterSec?: number; httpStatus?: number; brief: Brief };
 const REASONS: Record<string, string> = {
   no_key: "No Gemini key is configured on the server.", rate_limited: "Too many requests; try again shortly.", gemini_rate_limited: "Gemini is rate-limited right now.",
   timeout: "Gemini took too long to answer.", invalid_response: "Gemini's answer failed our checks.", unavailable: "Gemini is unavailable.", unreachable: "The server could not be reached.",
@@ -50,7 +50,7 @@ export default function Planner({ wards, ward, doses, targeting }: { wards: Ward
         <div lang={lang} style={lang === "bn" ? { fontFamily: BN_FONT } : undefined} aria-live="polite" className="space-y-4">
           <p className="rounded bg-slate-50 p-2 text-slate-700">
             {shown.source === "gemini" ? "Planning suggestions written by Gemini AI and checked against the model's numbers. Verify before use."
-              : `Built-in template (no AI). ${REASONS[shown.reason ?? ""] ?? ""}${shown.retryAfterSec ? ` Retry in ${shown.retryAfterSec}s.` : ""}`}
+              : `Built-in template (no AI). ${REASONS[shown.reason ?? ""] ?? ""}${shown.httpStatus ? ` (Gemini error ${shown.httpStatus}.)` : ""}${shown.retryAfterSec ? ` Retry in ${shown.retryAfterSec}s.` : ""}`}
           </p>
           {shown.brief[lang].map((s) => (
             <div key={s.id}>

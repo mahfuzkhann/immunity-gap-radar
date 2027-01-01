@@ -94,8 +94,10 @@ export function simulate(cohorts: Cohort[], iterations: number, seed: number) {
     const res = residual({ d911, d12, d2 });
     return sum(cohorts.map((c) => {
       const k = known(c), idx = ELIGIBLE[c.age_band_months] ?? [0, 1, 2, 3, 4];
-      const g = idx.map((i) => rng.gamma(k[i] + prior));
-      const gu = rng.gamma(c.sample_unknown_status_n + prior);
+      // Cluster surveys carry less information than simple random samples: divide counts by the design effect.
+      const deff = c.design_effect > 1 ? c.design_effect : 1;
+      const g = idx.map((i) => rng.gamma(k[i] / deff + prior));
+      const gu = rng.gamma(c.sample_unknown_status_n / deff + prior);
       const u = dot(g, idx.map((i) => res[i])) / sum(g);
       const share = (u * sum(g) + (u + (1 - u) * rng.uni()) * gu) / (sum(g) + gu);
       return share * rng.triangular(c.cohort_population_low, c.cohort_population_central, c.cohort_population_high);

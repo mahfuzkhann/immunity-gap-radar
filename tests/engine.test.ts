@@ -108,6 +108,11 @@ describe("estimates and uncertainty", () => {
     expect(xs[5000]).toBeCloseTo(r.iqr_low, 1);
     expect(xs[15000]).toBeCloseTo(r.iqr_high, 1);
   });
+  it("widens the range when the survey design effect is larger", () => {
+    const c = data.cohorts.filter((x) => x.ward_id === "DNCC-SIM-01");
+    const width = (deff: number) => { const r = simulate(c.map((x) => ({ ...x, design_effect: deff })), 1500, 3); return r.p90 - r.p10; };
+    expect(width(4)).toBeGreaterThan(width(1));
+  });
   it("handles a zero-population cohort", () => {
     const empty = data.cohorts.filter((x) => x.ward_id === "DNCC-SIM-01").map((x) => ({ ...x, cohort_population_low: 0, cohort_population_central: 0, cohort_population_high: 0 }));
     expect(simulate(empty, 50, 1)).toEqual({ p10: 0, p50: 0, p90: 0 });
